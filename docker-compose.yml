@@ -1,0 +1,74 @@
+networks:
+  vlan_servers:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.10.0/24
+
+  vlan_users:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.20.0/24
+
+  vlan_management:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.30.0/24
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - vlan_management
+      - vlan_servers
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=sfil2025
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - vlan_management
+
+  web-server:
+    image: nginx:alpine
+    container_name: web-server
+    ports:
+      - "8080:80"
+    networks:
+      - vlan_servers
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    ports:
+      - "9100:9100"
+    networks:
+      - vlan_servers
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: blackbox-exporter
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./prometheus/blackbox.yml:/config/blackbox.yml
+    command:
+      - '--config.file=/config/blackbox.yml'
+    networks:
+      - vlan_management
+      - vlan_servers
+
+volumes:
+  grafana_data:
